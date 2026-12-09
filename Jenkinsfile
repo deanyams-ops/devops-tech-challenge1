@@ -5,11 +5,14 @@ pipeline {
     environment {
         AWS_REGION = 'us-east-2'
         AWS_ACCOUNT_ID = '876875539344'
+
         ECR_BACKEND = '876875539344.dkr.ecr.us-east-2.amazonaws.com/devops-backend'
         ECR_FRONTEND = '876875539344.dkr.ecr.us-east-2.amazonaws.com/devops-frontend'
+
         ECS_CLUSTER = 'devops-challenge-cluster'
         BACKEND_SERVICE = 'devops-challenge-backend'
         FRONTEND_SERVICE = 'devops-challenge-frontend'
+
         IMAGE_TAG = "${BUILD_NUMBER}"
     }
 
@@ -22,13 +25,20 @@ pipeline {
 
         stage('Build Backend') {
             steps {
-                sh 'docker build --platform linux/amd64 -t $ECR_BACKEND:$IMAGE_TAG ./backend'
+                sh '''
+                    docker build --platform linux/amd64 \
+                      -t $ECR_BACKEND:$IMAGE_TAG ./backend
+                '''
             }
         }
 
         stage('Build Frontend') {
             steps {
-                sh 'docker build --platform linux/amd64 --build-arg REACT_APP_API_URL=/api -t $ECR_FRONTEND:$IMAGE_TAG ./frontend'
+                sh '''
+                    docker build --platform linux/amd64 \
+                      --build-arg REACT_APP_API_URL=/api \
+                      -t $ECR_FRONTEND:$IMAGE_TAG ./frontend
+                '''
             }
         }
 
@@ -68,22 +78,30 @@ pipeline {
 
                     python3 - <<'PY'
 import json
+import os
+
+build_number = os.environ["BUILD_NUMBER"]
 
 for name in ["backend", "frontend"]:
     path = f"{name}-task.json"
+
     with open(path) as f:
         task = json.load(f)
 
     for key in [
-        "taskDefinitionArn", "revision", "status",
-        "requiresAttributes", "compatibilities",
-        "registeredAt", "registeredBy"
+        "taskDefinitionArn",
+        "revision",
+        "status",
+        "requiresAttributes",
+        "compatibilities",
+        "registeredAt",
+        "registeredBy"
     ]:
         task.pop(key, None)
 
     task["containerDefinitions"][0]["image"] = (
         f"876875539344.dkr.ecr.us-east-2.amazonaws.com/"
-        f"devops-{name}:${BUILD_NUMBER}"
+        f"devops-{name}:{build_number}"
     )
 
     with open(path, "w") as f:
@@ -118,6 +136,7 @@ PY
         success {
             echo 'SUCCESS: Both applications have been deployed to ECS.'
         }
+
         failure {
             echo 'Deployment failed. Check the stage logs above.'
         }
