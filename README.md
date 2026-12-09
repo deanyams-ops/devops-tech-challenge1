@@ -1,59 +1,358 @@
-# Overview
-This repository contains a React frontend, and an Express backend that the frontend connects to.
+# DevOps Technical Challenge 1
+## Automated CI/CD Deployment on AWS ECS Fargate
 
-# Objective
-Deploy the frontend and backend to somewhere publicly accessible over the internet. The AWS Free Tier should be more than sufficient to run this project, but you may use any platform and tooling you'd like for your solution.
+### Project Overview
 
-Fork this repo as a base. You may change any code in this repository to suit the infrastructure you build in this code challenge.
+This project demonstrates the containerization and automated deployment of a frontend and backend application using Docker, Jenkins, Amazon ECR, Amazon ECS Fargate, and Terraform.
 
-# Submission
-1. A github repo that has been forked from this repo with all your code.
-2. Modify this README file with instructions for:
-* Any tools needed to deploy your infrastructure
-* All the steps needed to repeat your deployment process
-* URLs to the your deployed frontend.
+The application is deployed to AWS and accessible through an Application Load Balancer. Jenkins automates the process of building Docker images, pushing them to Amazon ECR, and deploying updated task definitions to ECS.
 
-# Evaluation
-You will be evaluated on the ease to replicate your infrastructure. This is a combination of quality of the instructions, as well as any scripts to automate the overall setup process.
+### Live Application
 
-# Setup your environment
-Install nodejs. Binaries and installers can be found on nodejs.org.
-https://nodejs.org/en/download/
+**Frontend URL:**  
+http://devops-challenge-alb-329558578.us-east-2.elb.amazonaws.com
 
-For macOS or Linux, Nodejs can usually be found in your preferred package manager.
-https://nodejs.org/en/download/package-manager/
+**Backend API:**  
+http://devops-challenge-alb-329558578.us-east-2.elb.amazonaws.com/api
 
-Depending on the Linux distribution, the Node Package Manager `npm` may need to be installed separately.
+**AWS Region:** US East (Ohio) — `us-east-2`
 
-# Running the project
-The backend and the frontend will need to run on separate processes. The backend should be started first.
+### Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| AWS | Cloud infrastructure |
+| Terraform | Infrastructure as Code |
+| Docker | Application containerization |
+| Amazon ECR | Container image registry |
+| Amazon ECS Fargate | Container orchestration |
+| Jenkins | CI/CD automation |
+| GitHub | Source code management |
+| Node.js / Express | Backend application |
+| React | Frontend application |
+| Nginx | Frontend web server |
+| AWS Application Load Balancer | Application traffic routing |
+| CloudWatch | Container logs and monitoring |
+
+### Architecture
+
+The deployment workflow follows this process:
+
+1. Developers push application changes to GitHub.
+2. Jenkins checks out the latest source code.
+3. Jenkins builds the backend and frontend Docker images.
+4. Jenkins authenticates with Amazon ECR.
+5. Docker images are pushed to their respective ECR repositories.
+6. Jenkins retrieves the existing ECS task definitions.
+7. Jenkins updates the container image tags and registers new task definition revisions.
+8. Jenkins updates the ECS services.
+9. ECS Fargate deploys the updated containers.
+10. The Application Load Balancer routes incoming traffic to the frontend and backend.
+
+**Architecture flow:**
+
+GitHub → Jenkins → Docker → Amazon ECR → Amazon ECS Fargate → Application Load Balancer → Users
+
+### AWS Infrastructure
+
+Terraform provisions the application infrastructure, including:
+
+- Amazon VPC
+- Public and private subnets
+- Internet Gateway
+- NAT Gateway
+- Route tables
+- Security groups
+- Application Load Balancer
+- Target groups and routing rules
+- Amazon ECS cluster
+- ECS task definitions
+- ECS Fargate services
+- IAM execution role
+- CloudWatch log groups
+- ECS service autoscaling
+
+**ECS Cluster:** `devops-challenge-cluster`
+
+**ECS Services:**
+- `devops-challenge-frontend`
+- `devops-challenge-backend`
+
+**Container Configuration:**
+- CPU: 512 units
+- Memory: 1024 MiB
+- Desired tasks: 1 per service
+- Autoscaling minimum: 1 task
+- Autoscaling maximum: 4 tasks
+- CPU utilization target: 50%
+
+### Repository Structure
+
+```text
+devops-code-challenge1/
+│
+├── backend/
+│   ├── index.js
+│   ├── package.json
+│   ├── package-lock.json
+│   └── Dockerfile
+│
+├── frontend/
+│   ├── src/
+│   ├── public/
+│   ├── package.json
+│   ├── package-lock.json
+│   └── Dockerfile
+│
+├── terraform/
+│   ├── main.tf
+│   ├── providers.tf
+│   ├── variables.tf
+│   ├── vpc.tf
+│   ├── ecs.tf
+│   ├── alb.tf
+│   ├── iam.tf
+│   ├── services.tf
+│   ├── autoscaling.tf
+│   ├── outputs.tf
+│   ├── .terraform.lock.hcl
+│   └── .gitignore
+│
+├── Jenkinsfile
+├── README.md
+└── .gitignore
 ```
+
+### Prerequisites
+
+Install the following tools before running the project:
+
+- Git
+- Node.js and npm
+- Docker Desktop
+- AWS CLI
+- Terraform
+- An AWS account with appropriate permissions
+
+### Running the Application Locally
+
+Clone the repository:
+
+```bash
+git clone https://github.com/deanyams-ops/devops-tech-challenge1.git
+
+cd devops-tech-challenge1
+```
+
+**1. Start the backend**
+
+```bash
 cd backend
 npm ci
 npm start
 ```
-The backend should response to a GET request on `localhost:8080`.
 
-With the backend started, the frontend can be started.
+The backend listens on:
+
+```text
+http://localhost:8080
 ```
+
+**2. Start the frontend**
+
+Open another terminal:
+
+```bash
 cd frontend
 npm ci
 npm start
 ```
-The frontend can be accessed at `localhost:3000`. If the frontend successfully connects to the backend, a message saying "SUCCESS" followed by a guid should be displayed on the screen.  If the connection failed, an error message will be displayed on the screen.
 
-# Configuration
-The frontend has a configuration file at `frontend/src/config.js` that defines the URL to call the backend. This URL is used on `frontend/src/App.js#12`, where the front end will make the GET call during the initial load of the page.
+The frontend is accessible at:
 
-The backend has a configuration file at `backend/config.js` that defines the host that the frontend will be calling from. This URL is used in the `Access-Control-Allow-Origin` CORS header, read in `backend/index.js#14`
+```text
+http://localhost:3000
+```
 
-# Optional Extras
-The core requirement for this challenge is to get the provided application up and running for consumption over the public internet. That being said, there are some opportunities in this code challenge to demonstrate your skill sets that are above and beyond the core requirement.
+The frontend communicates with the backend through the configured API endpoint.
 
-A few examples of extras for this coding challenge:
-1. Dockerizing the application
-2. Scripts to set up the infrastructure
-3. Providing a pipeline for the application deployment
-4. Running the application in a serverless environment
+### Docker Build Instructions
 
-This is not an exhaustive list of extra features that could be added to this code challenge. At the end of the day, this section is for you to demonstrate any skills you want to show that’s not captured in the core requirement.
+Build the backend image:
+
+```bash
+docker build -t devops-backend:local ./backend
+```
+
+Build the frontend image:
+
+```bash
+docker build \
+  --build-arg REACT_APP_API_URL=/api \
+  -t devops-frontend:local ./frontend
+```
+
+Run the backend:
+
+```bash
+docker run -d -p 8080:8080 devops-backend:local
+```
+
+The frontend image is configured to serve the production React build through Nginx on port 80.
+
+### Infrastructure Deployment with Terraform
+
+Navigate to the Terraform directory:
+
+```bash
+cd terraform
+```
+
+Initialize Terraform:
+
+```bash
+terraform init
+```
+
+Validate the configuration:
+
+```bash
+terraform validate
+```
+
+Format the configuration:
+
+```bash
+terraform fmt -recursive
+```
+
+Review the proposed infrastructure changes:
+
+```bash
+terraform plan
+```
+
+Apply the infrastructure configuration:
+
+```bash
+terraform apply
+```
+
+Review outputs:
+
+```bash
+terraform output
+```
+
+**Important:** Terraform state files are intentionally excluded from GitHub. Use a secure, shared remote state backend when collaborating or managing an existing deployment from another machine. Do not apply this configuration against an existing deployment without first configuring or importing its Terraform state.
+
+### Jenkins CI/CD Pipeline
+
+The project includes a Jenkins pipeline defined in the root-level `Jenkinsfile`.
+
+**Pipeline stages:**
+
+| Stage | Description |
+|---|---|
+| Checkout | Retrieves source code from GitHub |
+| Build Backend | Builds the backend Docker image |
+| Build Frontend | Builds the frontend Docker image |
+| Login to ECR | Authenticates with Amazon ECR |
+| Push Images | Pushes both images to ECR |
+| Deploy to ECS | Registers new task definitions and updates ECS services |
+
+Jenkins uses an EC2 instance IAM role to access AWS services. GitHub repository access is configured through Jenkins credentials.
+
+No long-lived AWS access keys are stored in the Jenkins pipeline.
+
+**Jenkins URL:**
+
+http://77.114.12.113:8080
+
+The Jenkins administrator credentials are maintained separately and are not included in this repository.
+
+### Amazon ECR Repositories
+
+The application uses two ECR repositories:
+
+**Backend:**
+
+```text
+876875539344.dkr.ecr.us-east-2.amazonaws.com/devops-backend
+```
+
+**Frontend:**
+
+```text
+876875539344.dkr.ecr.us-east-2.amazonaws.com/devops-frontend
+```
+
+The Jenkins pipeline uses the Jenkins build number as the Docker image tag.
+
+### Application Routing
+
+The Application Load Balancer distributes requests between the frontend and backend services.
+
+- `/` routes requests to the frontend.
+- `/api` and `/api/*` route requests to the backend.
+
+The frontend makes API requests through the `/api` endpoint.
+
+### Monitoring and Verification
+
+The following AWS and Jenkins resources can be used to verify deployment health:
+
+- Jenkins Console Output
+- Jenkins pipeline stage results
+- Amazon ECS service status
+- ECS running and desired task counts
+- Amazon ECR image repositories
+- CloudWatch container logs
+- Application Load Balancer endpoint
+
+### Deployment Verification Results
+
+The deployed environment was verified successfully:
+
+- Jenkins pipeline build completed successfully.
+- Backend Docker image pushed to Amazon ECR.
+- Frontend Docker image pushed to Amazon ECR.
+- Backend ECS service active with 1 running task.
+- Frontend ECS service active with 1 running task.
+- Both ECS deployments completed successfully.
+- Public frontend returned a successful backend response.
+- Backend API returned a JSON response containing a unique ID.
+
+### Security Considerations
+
+- Terraform state and backup files are excluded from source control.
+- Terraform plan files are excluded from source control.
+- AWS credentials are not hardcoded into the Jenkinsfile.
+- Jenkins accesses AWS using an EC2 IAM role.
+- GitHub credentials are stored in Jenkins Credentials.
+- Sensitive credentials should never be committed to GitHub.
+
+### Future Improvements
+
+Potential enhancements include:
+
+- HTTPS using AWS Certificate Manager.
+- GitHub webhooks for automatic pipeline triggering.
+- Separate development, staging, and production environments.
+- Centralized Terraform remote state.
+- Blue/green or rolling deployment strategies.
+- Additional CloudWatch alarms and dashboards.
+- Automated application testing.
+
+### Author
+
+DevOps Technical Challenge 1
+
+**Repository:**  
+https://github.com/deanyams-ops/devops-tech-challenge1
+
+**Deployment Platform:** AWS ECS Fargate
+
+**Infrastructure as Code:** Terraform
+
+**CI/CD Platform:** Jenkins
