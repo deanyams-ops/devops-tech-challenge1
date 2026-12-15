@@ -1,0 +1,108 @@
+
+name: Build, Push and Deploy to ECS
+
+on:
+  push:
+    branches:
+      - gitops
+
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: challenge1-ecs-deployment
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-2
+  AWS_ACCOUNT_ID: "876875539344"
+  ECR_BACKEND: devops-backend
+  ECR_FRONTEND: devops-frontend
+  ECS_CLUSTER: devops-challenge-cluster
+  BACKEND_SERVICE: devops-challenge-backend
+  FRONTEND_SERVICE: devops-challenge-frontend
+
+jobs:
+  build-and-deploy:
+    name: Build, Push and Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::876875539344:role/github-actions-ecs-challenge1-role
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push backend image
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build \
+            -t $REGISTRY/$ECR_BACKEND:$IMAGE_TAG \
+            -f backend/Dockerfile backend
+          docker push $REGISTRY/$ECR_BACKEND:$IMAGE_TAG
+
+      - name: Build and push frontend image
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build \
+            -t $REGISTRY/$ECR_FRONTEND:$IMAGE_TAG \
+            -f frontend/Dockerfile frontend
+          docker push $REGISTRY/$ECR_FRONTEND:$IMAGE_TAG
+
+      - name: Download current ECS task definitions
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition devops-challenge-backend \
+            --query taskDefinition > backend-task-definition.json
+
+          aws ecs describe-task-definition \
+            --task-definition devops-challenge-frontend \
+            --query taskDefinition > frontend-task-definition.json
+
+      - name: Render backend task definition
+        id: backend-task
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: backend-task-definition.json
+          container-name: backend
+          image: ${{ steps.login-ecr.outputs.registry }}/devops-backend:${{ github.sha }}
+
+      - name: Render frontend task definition
+        id: frontend-task
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: frontend-task-definition.json
+          container-name: frontend
+          image: ${{ steps.login-ecr.outputs.registry }}/devops-frontend:${{ github.sha }}
+
+      - name: Deploy backend to ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.backend-task.outputs.task-definition }}
+          service: ${{ env.BACKEND_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
+
+      - name: Deploy frontend to ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.frontend-task.outputs.task-definition }}
+          service: ${{ env.FRONTEND_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
+
